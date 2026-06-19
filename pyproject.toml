@@ -1,0 +1,6 @@
+[project]
+name = "grpo-gsm8k"
+version = "0.1.0"
+description = "GRPO + RLVR on GSM8K: verifiable correctness reward, reasoning learned by RL (no reward model, no value model)."
+requires-python = ">=3.11"
+dependencies = ["torch", "transformers", "trl", "peft", "datasets", "accelerate", "huggingface_hub"]
