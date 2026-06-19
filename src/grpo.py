@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "torch", "transformers==5.12.1", "trl==1.6.0", "peft==0.19.1",
-#   "datasets", "accelerate", "huggingface_hub", "hf_transfer",
+#   "datasets", "accelerate", "huggingface_hub", "hf_transfer", "vllm",
 # ]
 # ///
 """
@@ -20,6 +20,10 @@ Smoke: tiny MODEL + small N/MAX_STEPS/NUM_GENERATIONS, see __main__.
 """
 import os
 import re
+
+os.environ.setdefault("VLLM_ATTENTION_BACKEND", "FLASH_ATTN")   # HF Jobs image has no nvcc -> avoid flashinfer JIT
+os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
+
 import torch
 from datasets import load_dataset
 from peft import LoraConfig
@@ -34,6 +38,7 @@ NUM_GEN = int(os.environ.get("NUM_GENERATIONS", "8"))
 BATCH = int(os.environ.get("BATCH", "8"))
 MAX_COMPLETION = int(os.environ.get("MAX_COMPLETION", "512"))
 OUTPUT_REPO = os.environ.get("OUTPUT_REPO", "")
+USE_VLLM = os.environ.get("USE_VLLM", "1") == "1"   # vLLM-accelerated rollouts; off for tiny box smokes
 SEED = int(os.environ.get("SEED", "42"))
 os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -112,6 +117,7 @@ def main():
         gradient_accumulation_steps=1, max_completion_length=MAX_COMPLETION, temperature=1.0,
         beta=0.0, learning_rate=1e-6, num_train_epochs=1, max_steps=MAX_STEPS,
         logging_steps=2, save_strategy="no", report_to="none",
+        use_vllm=(USE_VLLM and DEVICE == "cuda"), vllm_mode="colocate", vllm_gpu_memory_utilization=0.3,
         bf16=(DEVICE == "cuda"), gradient_checkpointing=(DEVICE == "cuda"), seed=SEED,
     )
     trainer = GRPOTrainer(model=model, reward_funcs=[correctness_reward, format_reward],
